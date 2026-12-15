@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-isic-2651
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.measuringcontrolequipmentplantoperations.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-isic-2651")
+  (:iri-base "https://itonami.cloud/ns/measuring-control-equipment-plant-operations#")
+
+  (class :measuring-control-equipment-plant-operations/ProductionBatch
+    (:extends [:kotoba/Resource])
+    (:implements [:measuring-control-equipment-plant-operations/DomainGovernedArtifact])
+    (:primary-key :measuring-control-equipment-plant-operations/entityId)
+    (:required [:measuring-control-equipment-plant-operations/entityId :measuring-control-equipment-plant-operations/batchCode :measuring-control-equipment-plant-operations/instrumentClass :measuring-control-equipment-plant-operations/calibrationAccuracy :measuring-control-equipment-plant-operations/quantity :measuring-control-equipment-plant-operations/defectRate :measuring-control-equipment-plant-operations/lineStation])
+    (:invariant "A batch cannot be released (isReleased=true) unless all linked SafetyConcern records are resolved and all linked TestEquipment certification")
+    (:meaning "Governs the state transitions of a production batch from line-start through calibration, testing, and release."))
+
+  (class :measuring-control-equipment-plant-operations/CalibrationBench
+    (:extends [:kotoba/Resource])
+    (:implements [:measuring-control-equipment-plant-operations/DomainGovernedArtifact])
+    (:primary-key :measuring-control-equipment-plant-operations/entityId)
+    (:required [:measuring-control-equipment-plant-operations/entityId :measuring-control-equipment-plant-operations/benchCode :measuring-control-equipment-plant-operations/benchType :measuring-control-equipment-plant-operations/lastCalibrationDate :measuring-control-equipment-plant-operations/nextCalibrationDue :measuring-control-equipment-plant-operations/isOperational :measuring-control-equipment-plant-operations/maintenanceStatus])
+    (:invariant "A CalibrationBench must have isOperational=true and nextCalibrationDue must not be in the past for any batch to be calibrated on it.")
+    (:meaning "Ensures that calibration benches used for instrument verification are themselves calibrated and operational."))
+
+  (class :measuring-control-equipment-plant-operations/TestEquipment
+    (:extends [:kotoba/Resource])
+    (:implements [:measuring-control-equipment-plant-operations/DomainGovernedArtifact])
+    (:primary-key :measuring-control-equipment-plant-operations/entityId)
+    (:required [:measuring-control-equipment-plant-operations/entityId :measuring-control-equipment-plant-operations/equipmentCode :measuring-control-equipment-plant-operations/equipmentType :measuring-control-equipment-plant-operations/lastInspectionDate :measuring-control-equipment-plant-operations/nextInspectionDue :measuring-control-equipment-plant-operations/isCertified :measuring-control-equipment-plant-operations/usageHours])
+    (:invariant "A SafetyConcern with severity 'critical' or 'high' must be resolved within 24 hours of reportedAt, or the associated ProductionBatch must be")
+    (:meaning "Manages the lifecycle and escalation of safety concerns raised during plant operations."))
+
+  (class :measuring-control-equipment-plant-operations/SafetyConcern
+    (:extends [:kotoba/Resource])
+    (:implements [:measuring-control-equipment-plant-operations/DomainGovernedArtifact])
+    (:primary-key :measuring-control-equipment-plant-operations/entityId)
+    (:required [:measuring-control-equipment-plant-operations/entityId :measuring-control-equipment-plant-operations/concernCode :measuring-control-equipment-plant-operations/severity :measuring-control-equipment-plant-operations/description :measuring-control-equipment-plant-operations/reportedAt :measuring-control-equipment-plant-operations/resolvedAt :measuring-control-equipment-plant-operations/isResolved])
+    (:invariant "A ShipmentOrder cannot be marked isShipped=true unless every linked ProductionBatch has isReleased=true and no unresolved SafetyConcern exis")
+    (:meaning "Controls the authorization and dispatch of outbound shipment orders containing calibrated instruments."))
+
+  (class :measuring-control-equipment-plant-operations/ShipmentOrder
+    (:extends [:kotoba/Resource])
+    (:implements [:measuring-control-equipment-plant-operations/DomainGovernedArtifact])
+    (:primary-key :measuring-control-equipment-plant-operations/entityId)
+    (:required [:measuring-control-equipment-plant-operations/entityId :measuring-control-equipment-plant-operations/orderCode :measuring-control-equipment-plant-operations/destination :measuring-control-equipment-plant-operations/carrier :measuring-control-equipment-plant-operations/estimatedDelivery :measuring-control-equipment-plant-operations/shippedAt :measuring-control-equipment-plant-operations/isShipped])
+    (:invariant "An OperatorRecord must have isActive=true and certificationLevel in ['calibration-technician', 'test-engineer', 'assembly-lead', 'coordinato")
+    (:meaning "Ensures that only certified operators can perform calibration, testing, or release actions on plant equipment and batches."))
+
+  (class :measuring-control-equipment-plant-operations/OperatorRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:measuring-control-equipment-plant-operations/DomainGovernedArtifact])
+    (:primary-key :measuring-control-equipment-plant-operations/entityId)
+    (:required [:measuring-control-equipment-plant-operations/entityId :measuring-control-equipment-plant-operations/operatorName :measuring-control-equipment-plant-operations/operatorRole :measuring-control-equipment-plant-operations/certificationLevel :measuring-control-equipment-plant-operations/joinedAt :measuring-control-equipment-plant-operations/isActive])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A qualified plant operator who performs calibration, assembly, testing, and coordination duties under the Governor's governance."))
+
+  (relation :measuring-control-equipment-plant-operations/batchProducedOnBench
+    (:from :measuring-control-equipment-plant-operations/ProductionBatch)
+    (:to :measuring-control-equipment-plant-operations/CalibrationBench)
+    (:foreign-key :measuring-control-equipment-plant-operations/entityId))
+
+  (relation :measuring-control-equipment-plant-operations/batchTestedByEquipment
+    (:from :measuring-control-equipment-plant-operations/ProductionBatch)
+    (:to :measuring-control-equipment-plant-operations/TestEquipment)
+    (:foreign-key :measuring-control-equipment-plant-operations/entityId))
+
+  (relation :measuring-control-equipment-plant-operations/safetyConcernRaisedOnBatch
+    (:from :measuring-control-equipment-plant-operations/SafetyConcern)
+    (:to :measuring-control-equipment-plant-operations/ProductionBatch)
+    (:foreign-key :measuring-control-equipment-plant-operations/entityId))
+
+  (relation :measuring-control-equipment-plant-operations/shipmentContainsBatch
+    (:from :measuring-control-equipment-plant-operations/ShipmentOrder)
+    (:to :measuring-control-equipment-plant-operations/ProductionBatch)
+    (:foreign-key :measuring-control-equipment-plant-operations/entityId))
+
+  (relation :measuring-control-equipment-plant-operations/operatorManagesEquipment
+    (:from :measuring-control-equipment-plant-operations/OperatorRecord)
+    (:to :measuring-control-equipment-plant-operations/TestEquipment)
+    (:foreign-key :measuring-control-equipment-plant-operations/entityId))
+
+  (action :measuring-control-equipment-plant-operations/log-production-batch
+    (:target :measuring-control-equipment-plant-operations/ProductionBatch)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Create or update a production batch record with instrument-class, calibration-accuracy, quantity, and defect-rate data."))
+
+  (action :measuring-control-equipment-plant-operations/schedule-bench-maintenance
+    (:target :measuring-control-equipment-plant-operations/CalibrationBench)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Set or update the next calibration due date and maintenance status for a calibration bench."))
+
+  (action :measuring-control-equipment-plant-operations/flag-safety-concern
+    (:target :measuring-control-equipment-plant-operations/SafetyConcern)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Raise a new safety or quality concern with severity classification and link it to a production batch."))
+
+  (action :measuring-control-equipment-plant-operations/dispatch-shipment-order
+    (:target :measuring-control-equipment-plant-operations/ShipmentOrder)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Mark a shipment order as shipped, recording the carrier, destination, and dispatch timestamp."))
+
+  (action :measuring-control-equipment-plant-operations/certify-test-equipment
+    (:target :measuring-control-equipment-plant-operations/TestEquipment)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Update the certification status and next inspection due date for test bench equipment."))
+
+)
